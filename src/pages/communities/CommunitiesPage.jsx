@@ -7,7 +7,7 @@ import { getCategoriesThunk } from "../../redux/slices/categoriesSlices";
 import { getCommunitiesThunk } from "../../redux/slices/communitySlices";
 
 function CommunitiesPage() {
-  const { items, meta, isPending, page} = useSelector(
+  const { items, meta, isPending, page } = useSelector(
     (state) => state.communities.listCommunities,
   );
   const [searchParams, setSearchParams] = useSearchParams();
@@ -99,17 +99,6 @@ function CommunitiesPage() {
         </div>
       </section>
       <div className="p-6 flex flex-col gap-4">
-        <div className="flex gap-2 flex-wrap">
-          <button className="rounded-lg text-color-text px-3 py-0.5 border border-gray-500 cursor-pointer">
-            All
-          </button>
-          <button className="rounded-lg text-color-text px-3 py-0.5 border border-gray-500 cursor-pointer">
-            Joined
-          </button>
-          <button className="rounded-lg text-color-text px-3 py-0.5 border border-gray-500 cursor-pointer">
-            Not Joined
-          </button>
-        </div>
         <div className="flex gap-2 flex-wrap items-center">
           <button
             onClick={() => selectCategory("")}
