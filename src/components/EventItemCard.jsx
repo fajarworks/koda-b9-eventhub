@@ -20,8 +20,7 @@ function EventItemCard({ event }) {
   const { isAuthenticated } = useAuth();
   const {savedEventIds} = useSelector((state)=> state.events)
   const isSaved = savedEventIds.includes(Number(event?.id))
-  console.log(isSaved)
-  console.log(savedEventIds)
+  
   const handleJoinEvent = async (e) => {
     e.preventDefault();
     e.stopPropagation();
