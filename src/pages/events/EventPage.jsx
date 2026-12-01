@@ -7,22 +7,52 @@ import { useSearchParams } from "react-router";
 import { getCategoriesThunk } from "../../redux/slices/categoriesSlices";
 import { getEventThunk } from "../../redux/slices/eventSlices";
 
+const sorted = {
+  Upcoming: "upcoming",
+  "Almost Full": "almost_full",
+  "Recently Adedd": "recent",
+  "Most Popular": "popular",
+};
+const LIMIT = 6;
+
 function EventPage() {
   const [showFilter, setShowFilter] = React.useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const dispatch = useDispatch();
   const { categories } = useSelector((state) => state.categories);
-  const { events } = useSelector((state) => state.events);
+  const { events, page, hasMore, totalItems } = useSelector(
+    (state) => state.events,
+  );
+  const requestRef = React.useRef(null);
   const search = searchParams.get("search") || "";
-  const location = searchParams.get("location") || "All location";
-  const category = searchParams.get("category") || "All";
-  const sort = searchParams.get("sortBy") || "Upcoming";
+  const location = searchParams.get("location") || "";
+  const category = searchParams.get("category") || "";
+  const sort = searchParams.get("sort") || "Upcoming";
+  const locations = ["Bandung", "Jakarta", "Surabaya", "Yogyakarta", "Online"];
+
+  const sortBy = Object.keys(sorted);
+
   React.useEffect(() => {
     dispatch(getCategoriesThunk());
   }, [dispatch]);
+
   React.useEffect(() => {
-    dispatch(getEventThunk())
-  }, [dispatch]);
+    const timer = setTimeout(() => {
+      requestRef.current = dispatch(
+        getEventThunk({
+          page: 1,
+          limit: LIMIT,
+          category: category,
+          location: location,
+          sort: sorted[sort],
+        }),
+      );
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      requestRef.current?.abort();
+    };
+  }, [dispatch, location, category, sort]);
 
   const handleShowFilter = () => {
     setShowFilter((prev) => !prev);
@@ -30,17 +60,24 @@ function EventPage() {
     return;
   };
 
-  const locations = [
-    "All location",
-    "Bandung",
-    "Jakarta",
-    "Surabaya",
-    "Yogyakarta",
-    "Online",
-  ];
-
-  const sortBy = ["Upcoming", "Most Popular", "Almost Full", "Recently Added"];
-
+  const handleLoadMore = () => {
+    dispatch(
+      getEventThunk({
+        page: page + 1,
+        limit: LIMIT,
+        category: category,
+        location: location,
+        sort: sorted[sort],
+      }),
+    );
+  };
+  const updateParam = (key, value, defaultValue = "") => {
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev);
+      if (key && key !== defaultValue) params.set(key, value);
+      return params;
+    });
+  };
   return (
     <main className="min-h-screen">
       <div className="bg-white border-b border-gray-200">
@@ -59,17 +96,7 @@ function EventPage() {
                 name="search"
                 value={search}
                 placeholder="Search events..."
-                onChange={(e) => {
-                  setSearchParams((prev) => {
-                    const params = new URLSearchParams(prev);
-                    if (e.target.value) {
-                      params.set("search", e.target.value);
-                      return params;
-                    }
-                    params.delete("search");
-                    return params;
-                  });
-                }}
+                onChange={(e) => updateParam("search", e.target.value)}
               />
             </div>
             <button
@@ -86,21 +113,17 @@ function EventPage() {
               <div>
                 <p className="text-color-text text-sm mb-2">CATEGORY</p>
                 <div className="flex gap-2 flex-wrap">
+                  <button
+                    onClick={() => updateParam("category", "")}
+                    className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${category === "" ? "bg-primary text-white" : " text-color-text"}`}
+                  >
+                    All
+                  </button>
                   {categories?.data?.map((item) => (
                     <button
-                      className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${category === item.name ? "bg-primary text-white" : " text-color-text"}`}
+                      className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${category === String(item.id) ? "bg-primary text-white" : " text-color-text"}`}
                       key={item.id}
-                      onClick={() => {
-                        setSearchParams((prev) => {
-                          const params = new URLSearchParams(prev);
-                          if (item.name !== "All") {
-                            params.set("category", item.name);
-                            return params;
-                          }
-                          params.delete("category");
-                          return params;
-                        });
-                      }}
+                      onClick={() => updateParam("category", String(item.id))}
                     >
                       {item.name}
                     </button>
@@ -111,21 +134,17 @@ function EventPage() {
                 <p className="text-color-text text-sm mb-2">LOCATION</p>
 
                 <div className="flex gap-2 flex-wrap">
+                  <button
+                    onClick={()=> updateParam("location", "")}
+                    className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${location === "" ? "bg-primary text-white" : " text-color-text"}`}
+                  >
+                    All Location
+                  </button>
                   {locations.map((item) => (
                     <button
                       className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${location === item ? "bg-primary text-white" : " text-color-text"}`}
                       key={item}
-                      onClick={() => {
-                        setSearchParams((prev) => {
-                          const params = new URLSearchParams(prev);
-                          if (item !== "All location") {
-                            params.set("location", item);
-                            return params;
-                          }
-                          params.delete("location");
-                          return params;
-                        });
-                      }}
+                      onClick={() => updateParam("location", item)}
                     >
                       {item}
                     </button>
@@ -139,17 +158,7 @@ function EventPage() {
                     <button
                       className={`border border-gray-300 px-3 py-1 rounded-lg  $ cursor-pointer ${sort === item ? "bg-primary text-white" : " text-color-text"}`}
                       key={item}
-                      onClick={() => {
-                        setSearchParams((prev) => {
-                          const params = new URLSearchParams(prev);
-                          if (item !== "Upcoming") {
-                            params.set("sortBy", item);
-                            return params;
-                          }
-                          params.delete("sortBy");
-                          return params;
-                        });
-                      }}
+                      onClick={() => updateParam("sort", item)}
                     >
                       {item}
                     </button>
@@ -162,7 +171,7 @@ function EventPage() {
       </div>
       <section className="mx-auto p-6">
         <p className="text-color-text mb-4">
-          <span className="font-bold">{events.length}</span> events found
+          <span className="font-bold">{totalItems}</span> events found
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {events?.map((event) => (
@@ -170,9 +179,14 @@ function EventPage() {
           ))}
         </div>
         <div className="flex justify-center p-6">
-          <button className="border border-gray-500 text-color-text rounded-lg px-3 py-1 cursor-pointer">
-            Load more events
-          </button>
+          {hasMore && (
+            <button
+              onClick={handleLoadMore}
+              className="border border-gray-500 text-color-text rounded-lg px-3 py-1 cursor-pointer"
+            >
+              Load more events
+            </button>
+          )}
         </div>
       </section>
     </main>

@@ -30,6 +30,10 @@ const initialState = {
   isFulfilled: false,
   isRejected: false,
   error: null,
+  page: 1,
+  meta: null,
+  hasMore: false,
+  totalItems: 0,
   upcomingEvents: {
     isPending: false,
     isFulfilled: false,
@@ -75,15 +79,43 @@ const initialState = {
 // const API_URL = import.meta.env.VITE_API_URL;
 export const getEventThunk = createAsyncThunk(
   "events/getEvents",
-  async (_, { rejectWithValue }) => {
+  async (
+    {
+      page = 1,
+      limit = 6,
+      category = "",
+      location = "",
+      sort = "",
+      search = "",
+    },
+    { rejectWithValue, signal },
+  ) => {
+    const params = new URLSearchParams();
+    params.set("page", page);
+    params.set("limit", limit);
+    if (search != "") {
+      params.set("search", search);
+    }
+    if (category != 0) {
+      params.set("category", category);
+    }
+    if (location != "") {
+      params.set("location", location);
+    }
+    if (sort != "") {
+      params.set("sort", sort);
+    }
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/events`);
+      const res = await fetch(
+        `${import.meta.env.VITE_API_URL}/events?${params.toString()}`,
+        { signal },
+      );
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.message);
       }
-      const data = await res.json();
-      return data.data;
+      const result = await res.json();
+      return result;
     } catch (err) {
       return rejectWithValue(err.message);
     }
@@ -304,23 +336,22 @@ export const detailEventThunk = createAsyncThunk(
 
 export const GetEventsByCommunityId = createAsyncThunk(
   "events/community",
-  async({communityId}, {rejectWithValue}) => {
-    try{
+  async ({ communityId }, { rejectWithValue }) => {
+    try {
       const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/events/communities/${communityId}`
-      )
+        `${import.meta.env.VITE_API_URL}/events/communities/${communityId}`,
+      );
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message)
+        const err = await res.json();
+        throw new Error(err.message);
       }
-      const result = await res.json()
-      return result.data
-    }catch(err){
-      return rejectWithValue(err.message)
+      const result = await res.json();
+      return result.data;
+    } catch (err) {
+      return rejectWithValue(err.message);
     }
-
-  }
-)
+  },
+);
 
 const eventSlice = createSlice({
   name: "events",
@@ -358,10 +389,24 @@ const eventSlice = createSlice({
           state.isFulfilled = false;
           state.isRejected = false;
         },
-        fulfilled: (state, { payload }) => {
-          state.events = payload;
+        fulfilled: (state, action) => {
+          const page = action.meta.arg?.page ?? [];
+          state.page = page;
+          const { events, meta } = action.payload.data;
+          state.meta = meta;
+          state.totalItems = meta.total_items;
+          state.events =
+            page === 1
+              ? events
+              : [
+                  ...state.events,
+                  ...events.filter(
+                    (e) => !state.events.some((o) => e.id === o.id),
+                  ),
+                ];
           state.isPending = false;
           state.isFulfilled = true;
+          state.hasMore = meta.has_next;
         },
         rejected: (state, { payload }) => {
           state.isPending = false;
@@ -526,26 +571,24 @@ const eventSlice = createSlice({
         rejected: () => {},
       })
       .addAsyncThunk(GetEventsByCommunityId, {
-        pending: (state)=> {
-          state.isPending = true
-          state.isFulfilled = false
-          state.isRejected = false
-
+        pending: (state) => {
+          state.isPending = true;
+          state.isFulfilled = false;
+          state.isRejected = false;
         },
-        fulfilled: (state, {payload})=> {
-          state.isPending = false
-          state.isRejected = false
-          state.isFulfilled = true
-          state.events = payload
+        fulfilled: (state, { payload }) => {
+          state.isPending = false;
+          state.isRejected = false;
+          state.isFulfilled = true;
+          state.events = payload;
         },
-        rejected: (state, {payload})=> {
-          state.isPending = false
-          state.isFulfilled = false
-          state.isRejected = true
-          state.error = payload
-        }
-        
-      })
+        rejected: (state, { payload }) => {
+          state.isPending = false;
+          state.isFulfilled = false;
+          state.isRejected = true;
+          state.error = payload;
+        },
+      });
   },
 });
 
